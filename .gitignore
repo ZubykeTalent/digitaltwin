@@ -12,3 +12,9 @@ venv/
 twin_memory.json
 .DS_Store
 Thumbs.db
+
+chat_logs.json
+journal_orders.json
+
+
+digital_twin_chat_history.json
