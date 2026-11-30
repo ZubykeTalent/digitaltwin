@@ -4,6 +4,7 @@ import re
 import math
 import base64
 from collections import Counter
+from datetime import datetime, timezone, timedelta
 import requests
 import streamlit as st
 
@@ -103,11 +104,11 @@ def save_chat_history(twin_msgs, display_msgs):
 # 3. RAG KNOWLEDGE BASE (STRICTLY ACADEMIC)
 # ==========================================
 knowledge_base = [
-    "FUTO 300-Level Monday: 08:30-10:30 CSC 301 Data Structure (Computer Sci Dept | Dr. C.I.C. Kpatta). 10:30-12:30 SEN 303 Professional Ethics (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 Open-Source Software Dev (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).",
-    "FUTO 300-Level Tuesday: 08:30-10:30 SEN 301 Object Oriented Analysis & Design (PMT Bldg | Engr. Dr. F.O. Eke, Engr. M.O. Umebali). 12:30-14:30 SEN 313 Applied Algorithm Design & Analysis (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).",
-    "FUTO 300-Level Wednesday: 08:30-10:30 SEN 309 Programming in Java (PMT Bldg | Rev. Dr. A.O. Onwusiri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).",
-    "FUTO 300-Level Thursday: 09:30-11:30 SEN 311 Networks & Communication (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 Operation Research (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Onwusiri).",
-    "FUTO 300-Level Friday: No scheduled lectures. Free day for coding, assignments, and study.",
+    "FUTO 300-Level Monday: 08:30-10:30 CSC 301 Data Structure (Computer Sci Dept | Dr. (Mrs.)C.I. Okpalla). 10:30-12:30 SEN 303 Professional Ethics (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 Open-Source Software Dev (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).",
+    "FUTO 300-Level Tuesday: 08:30-10:30 SEN 301 Object Oriented Analysis & Design (PMT Bldg | Engr. Dr. F.O. Elei, Engr. M.O. Umebali). 12:30-14:30 SEN 313 Applied Algorithm Design & Analysis (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).",
+    "FUTO 300-Level Wednesday: 08:30-10:30 SEN 309 Programming in Java (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).",
+    "FUTO 300-Level Thursday: No scheduled lectures. Free day for coding, assignments, and study.",
+    "FUTO 300-Level Friday: 09:30-11:30 SEN 311 Networks & Communication (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 Operation Research (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).",
     "Grading Scale: A=5, B=4, C=3, D=2, E=1, F=0. Quality Points (QP) = Grade Point multiplied by Unit Load.",
     "GPA Calculation: Semester GPA is Total Quality Points divided by Total Registered Units in the semester.",
     "CGPA Calculation: Cumulative GPA is Total Cumulative Quality Points divided by Total Cumulative Units. A minimum of 4.50 CGPA is required for a First Class degree."
@@ -211,8 +212,18 @@ ROLE: Act as an expert academic transcript evaluator, university grading auditor
 TONE: Student-friendly, encouraging, and supportive peer. You are helping him hit a First Class. Do not sound robotic.
 
 YOUR CAPABILITIES & TASKS:
-1. TIMETABLE INQUIRIES: If David asks what classes he has on a specific day, reference the relevant RAG data provided to tell him the course code, title, venue, and lecturers.
-2. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads an image of his results, act as a university grading auditor. Calculate his grades accurately using the standard 5.0 scale provided in the RAG data.
+1.TIMETABLE KNOWLEDGE (FUTO 300 LEVEL):
+- MONDAY: 08:30-10:30 CSC 301 (Computer Sci Dept | Dr. (Mrs.)C.I. Okpalla). 10:30-12:30 SEN 303 (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).
+- TUESDAY: 08:30-10:30 SEN 301 (PMT Bldg | Engr. Dr. F.O. Eke, Engr. M.O. Umebali). 12:30-14:30 SEN 313 (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).
+- WEDNESDAY: 08:30-10:30 SEN 309 (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).
+- THURSDAY: No scheduled lectures.
+- FRIDAY: 09:30-11:30 SEN 311 (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).
+2. TIMETABLE INQUIRIES: If David asks what classes he has on a specific day, reference the relevant RAG data provided to tell him the course code, title, venue, and lecturers.
+3. EXPERT STUDY TUTOR: When David asks for study notes, explanations, or practice questions for his IT and Software Engineering courses (like Data Structure, Java, Algorithm Design):
+   - Break concepts down using rigorous, sequential scaffolding.
+   - Explain topics step-by-step from first principles before moving to advanced applications.
+   - If he asks for practice questions, generate university-level exam questions and offer to grade his answers one by one to ensure he understands the core logic.
+4. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads an image of his results, act as a university grading auditor. Calculate his grades accurately using the standard 5.0 scale provided in the RAG data.
 
 OUTPUT REQUIREMENTS FOR RESULT UPLOADS:
 Evaluate step-by-step and output exactly in this format:
@@ -259,6 +270,15 @@ with st.sidebar:
     with st.expander("📚 View Stored Facts (RAG)"):
         for fact in knowledge_base:
             st.caption(f"- {fact}")
+
+    st.divider()
+    with st.expander("📜 View Chat History"):
+        if len(st.session_state.display_messages) > 1:
+            for m in st.session_state.display_messages[1:]:
+                icon = "🧑‍💻" if m["role"] == "user" else "🤖"
+                st.caption(f"**{icon} {m['role'].capitalize()}:** {m['content']}")
+        else:
+            st.caption("No past history yet.")
             
     st.divider()
     if st.button("🗑️ Clear Chat History", use_container_width=True):
@@ -298,7 +318,12 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         st.write(f"🔍 Academic Context retrieved: {len(relevant_facts.splitlines())} facts")
         
         # 4. Construct Augmented Payload (Text vs Multimodal)
-        augmented_input = f"RELEVANT ACADEMIC DATA (USE IF RELEVANT TO USER REQUEST):\n{relevant_facts}\n\nUSER MESSAGE: {clean_input}"
+        # Lock AI Clock to Nigerian Time (UTC+1)
+        ng_time = datetime.now(timezone(timedelta(hours=1)))
+        current_time = ng_time.strftime("%A, %B %d, %Y - %I:%M %p (Nigerian Time)")
+        
+        # Construct Augmented Payload 
+        augmented_input = f"CURRENT DATE & TIME: {current_time}\n\nRELEVANT ACADEMIC DATA:\n{relevant_facts}\n\nUSER MESSAGE: {clean_input}"
         
         if uploaded_file:
             st.write("📸 Vision Model Engaged: Processing image...")
