@@ -13,7 +13,7 @@ st.set_page_config(page_title="David's Digital Twin", page_icon="🎓", layout="
 
 BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL_NAME = "openai/gpt-oss-120b"
-VISION_MODEL = "llama-3.2-90b-vision-preview"
+VISION_MODEL = "qwen/qwen3.8-27b"
 
 def get_api_key():
     try:
