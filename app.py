@@ -317,26 +317,32 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         relevant_facts = retrieve_context(clean_input)
         st.write(f"🔍 Academic Context retrieved: {len(relevant_facts.splitlines())} facts")
         
-        # 4. Construct Augmented Payload (Text vs Multimodal)
+       # 4. Construct Augmented Payload (Text vs Multimodal)
         # Lock AI Clock to Nigerian Time (UTC+1)
         ng_time = datetime.now(timezone(timedelta(hours=1)))
         current_time = ng_time.strftime("%A, %B %d, %Y - %I:%M %p (Nigerian Time)")
         
-        # Construct Augmented Payload 
         augmented_input = f"CURRENT DATE & TIME: {current_time}\n\nRELEVANT ACADEMIC DATA:\n{relevant_facts}\n\nUSER MESSAGE: {clean_input}"
         
         if uploaded_file:
             st.write("📸 Vision Model Engaged: Processing image...")
             base64_image = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-            user_payload = {
+            mime_type = uploaded_file.type or "image/jpeg"
+            
+            # FIX 1: What goes to the Vision API (Isolated single-turn payload so Groq doesn't crash)
+            vision_api_payload = {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": augmented_input},
-                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
+                    {"type": "text", "text": f"SYSTEM RULES:\n{SYSTEM_INSTRUCTION}\n\n{augmented_input}"},
+                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{base64_image}"}}
                 ]
             }
+            
+            # FIX 2: What goes to your Chat History (Text-only, so the text model doesn't crash later)
+            user_payload = {"role": "user", "content": augmented_input + "\n[SYSTEM LOG: User uploaded an image of a transcript for evaluation.]"}
+            
             active_model = VISION_MODEL
-            active_tools = None  # Groq Vision models currently do not support tool calling
+            active_tools = None  
         else:
             user_payload = {"role": "user", "content": augmented_input}
             active_model = MODEL_NAME
@@ -350,7 +356,14 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
             st.write("🪟 Sliding window memory applied")
             
         # 6. Call Groq
-        response_msg = client.chat(st.session_state.twin_messages, model=active_model, tools=active_tools)
+        if active_model == VISION_MODEL:
+            # Send ONLY the isolated image payload to the Vision model
+            api_messages = [vision_api_payload]
+        else:
+            # Send the full text history to the normal text model
+            api_messages = st.session_state.twin_messages
+            
+        response_msg = client.chat(api_messages, model=active_model, tools=active_tools)
         
         # 7. Agent Tool Execution Loop
         while response_msg.get("tool_calls"):
