@@ -52,12 +52,12 @@ class GroqClient:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
         }
-        # Added max_tokens because Vision models require strict limits to prevent crashes
+        # FIX 1: Lowered max_tokens to 1024 to stay under the 8000 TPM limit
         payload = {
             "model": model or self.default_model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": 2048 
+            "max_tokens": 1024 
         }
         if tools:
             payload["tools"] = tools
@@ -65,7 +65,6 @@ class GroqClient:
 
         response = requests.post(self.base_url, headers=headers, json=payload, timeout=60)
         
-        # We manually raise an exception so our try-except block below can catch it gracefully
         if response.status_code != 200:
             raise Exception(f"Groq API Error {response.status_code}: {response.text}")
             
@@ -118,6 +117,7 @@ knowledge_base = [
     "GPA Calculation: Semester GPA is Total Quality Points divided by Total Registered Units in the semester.",
     "CGPA Calculation: Cumulative GPA is Total Cumulative Quality Points divided by Total Cumulative Units. A minimum of 4.50 CGPA is required for a First Class degree."
 ]
+
 
 def get_cosine_similarity(text1, text2):
     stop_words = {"what", "is", "my", "and", "do", "i", "the", "a", "an", "to", "for", "of", "in", "on"}
@@ -316,17 +316,13 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         relevant_facts = retrieve_context(clean_input)
         st.write(f"🔍 Academic Context retrieved: {len(relevant_facts.splitlines())} facts")
         
-        # 4. Construct Augmented Payload
-        # Lock AI Clock to Nigerian Time (UTC+1)
+        # 4. Context & Time Injection (Temporary, not saved to history)
         ng_time = datetime.now(timezone(timedelta(hours=1)))
         current_time = ng_time.strftime("%A, %B %d, %Y - %I:%M %p (Nigerian Time)")
-        
-        augmented_input = f"CURRENT DATE & TIME: {current_time}\n\nRELEVANT ACADEMIC DATA:\n{relevant_facts}\n\nUSER MESSAGE: {clean_input}"
         
         if uploaded_file:
             st.write("📸 Vision Model Engaged: Processing image...")
             base64_image = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-            
             mime_type = "image/png" if "png" in uploaded_file.type.lower() else "image/jpeg"
             
             vision_api_messages = [
@@ -334,31 +330,40 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": augmented_input},
+                        {"type": "text", "text": f"CURRENT DATE & TIME: {current_time}\nUSER MESSAGE: {clean_input}"},
                         {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{base64_image}"}}
                     ]
                 }
             ]
             
-            user_payload = {"role": "user", "content": augmented_input + "\n[SYSTEM LOG: User uploaded an image of a transcript for evaluation.]"}
+            # FIX 2: Save lightweight history so we don't bloat future text chats
+            st.session_state.twin_messages.append({"role": "user", "content": f"{clean_input}\n[Image Uploaded]"})
             active_model = VISION_MODEL
             active_tools = None  
         else:
-            user_payload = {"role": "user", "content": augmented_input}
+            # FIX 2: Save only the clean text to history
+            st.session_state.twin_messages.append({"role": "user", "content": clean_input})
             active_model = MODEL_NAME
             active_tools = tools_schema
 
-        st.session_state.twin_messages.append(user_payload)
-        
-        # 5. Sliding Window Memory
-        if len(st.session_state.twin_messages) > 11 and st.session_state.twin_messages[-10]["role"] == "user":
-            st.session_state.twin_messages = [st.session_state.twin_messages[0]] + st.session_state.twin_messages[-10:]
-            st.write("🪟 Sliding window memory applied")
+        # FIX 3: Aggressive Sliding Window (Prevents 8000 TPM limit crashes)
+        # Keeps only the System Prompt [0] + the last 4 messages (2 full interactions)
+        if len(st.session_state.twin_messages) > 5:
+            st.session_state.twin_messages = [st.session_state.twin_messages[0]] + st.session_state.twin_messages[-4:]
+            st.write("🪟 Memory optimized to stay under free-tier limits")
             
-        # 6. Call Groq inside a Try-Except block to handle errors as chat messages
-        api_messages = vision_api_messages if active_model == VISION_MODEL else st.session_state.twin_messages
-        
+        # 6. Call Groq inside Try-Except
         try:
+            if active_model == VISION_MODEL:
+                api_messages = vision_api_messages
+            else:
+                # Copy history and inject RAG facts + time ONLY into the final payload sent to the API
+                api_messages = list(st.session_state.twin_messages)
+                api_messages[-1] = {
+                    "role": "user", 
+                    "content": f"CURRENT DATE & TIME: {current_time}\n\nRELEVANT FACTS:\n{relevant_facts}\n\nUSER MESSAGE: {clean_input}"
+                }
+
             response_msg = client.chat(api_messages, model=active_model, tools=active_tools)
             
             # 7. Agent Tool Execution Loop (Only runs for text model)
@@ -387,7 +392,10 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
                         "content": str(tool_output)
                     })
                     
-                response_msg = client.chat(st.session_state.twin_messages, model=active_model, tools=active_tools)
+                # Re-inject the RAG data for the tool loop
+                tool_api_messages = list(st.session_state.twin_messages)
+                tool_api_messages[-2] = api_messages[-1]
+                response_msg = client.chat(tool_api_messages, model=active_model, tools=active_tools)
                 
             status.update(label="API Execution Complete", state="complete", expanded=False)
             
@@ -400,14 +408,10 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
             save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
 
         except Exception as e:
-            # ERRROR CATCHER: This replaces the red box with a friendly chat message!
             error_message = f"⚠️ **Connection Hiccup:** I couldn't process that request because of a network or API issue.\n\n*Technical Detail:* `{str(e)}`\n\nPlease try again!"
+            st.session_state.twin_messages.pop() # Remove the failed user message from history
             
-            st.session_state.twin_messages.append({"role": "assistant", "content": error_message})
             st.session_state.display_messages.append({"role": "assistant", "content": error_message})
-            save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
-            
             status.update(label="Task Interrupted", state="error", expanded=False)
             
-    # Refresh the UI to display the new message (success or error) natively in the chat
     st.rerun()
