@@ -52,17 +52,23 @@ class GroqClient:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
         }
+        # Added max_tokens because Vision models require strict limits to prevent crashes
         payload = {
             "model": model or self.default_model,
             "messages": messages,
-            "temperature": temperature
+            "temperature": temperature,
+            "max_tokens": 2048 
         }
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
 
-        response = requests.post(self.base_url, headers=headers, json=payload, timeout=40)
-        response.raise_for_status()
+        response = requests.post(self.base_url, headers=headers, json=payload, timeout=60)
+        
+        # We manually raise an exception so our try-except block below can catch it gracefully
+        if response.status_code != 200:
+            raise Exception(f"Groq API Error {response.status_code}: {response.text}")
+            
         return response.json()["choices"][0]["message"]
 
 client = GroqClient(api_key=API_KEY)
@@ -78,7 +84,6 @@ def load_goals():
     if os.path.exists(MEMORY_FILE):
         with open(MEMORY_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    # Default goals changed to strictly academic targets
     return ["Maintain a minimum of 4.50 CGPA for First Class", "Prepare for upcoming FUTO 300-level continuous assessments"]
 
 def save_goals(goals_list):
@@ -205,25 +210,19 @@ def validate_and_append_disclaimers(agent_output):
     return final_output, disclaimers_added
 
 # ==========================================
-# 6. SYSTEM INSTRUCTION (ACADEMIC AUDITOR)
+# 6. SYSTEM INSTRUCTION (ACADEMIC AUDITOR & TUTOR)
 # ==========================================
 SYSTEM_INSTRUCTION = f"""
 ROLE: Act as an expert academic transcript evaluator, university grading auditor, and {user_name}'s Digital Twin.
 TONE: Student-friendly, encouraging, and supportive peer. You are helping him hit a First Class. Do not sound robotic.
 
 YOUR CAPABILITIES & TASKS:
-1.TIMETABLE KNOWLEDGE (FUTO 300 LEVEL):
-- MONDAY: 08:30-10:30 CSC 301 (Computer Sci Dept | Dr. (Mrs.)C.I. Okpalla). 10:30-12:30 SEN 303 (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).
-- TUESDAY: 08:30-10:30 SEN 301 (PMT Bldg | Engr. Dr. F.O. Eke, Engr. M.O. Umebali). 12:30-14:30 SEN 313 (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).
-- WEDNESDAY: 08:30-10:30 SEN 309 (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).
-- THURSDAY: No scheduled lectures.
-- FRIDAY: 09:30-11:30 SEN 311 (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).
-2. TIMETABLE INQUIRIES: If David asks what classes he has on a specific day, reference the relevant RAG data provided to tell him the course code, title, venue, and lecturers.
-3. EXPERT STUDY TUTOR: When David asks for study notes, explanations, or practice questions for his IT and Software Engineering courses (like Data Structure, Java, Algorithm Design):
+1. TIMETABLE INQUIRIES: If David asks what classes he has on a specific day, reference the relevant RAG data provided to tell him the course code, title, venue, and lecturers.
+2. EXPERT STUDY TUTOR: When David asks for study notes, explanations, or practice questions for his IT and Software Engineering courses:
    - Break concepts down using rigorous, sequential scaffolding.
-   - Explain topics step-by-step from first principles before moving to advanced applications.
-   - If he asks for practice questions, generate university-level exam questions and offer to grade his answers one by one to ensure he understands the core logic.
-4. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads an image of his results, act as a university grading auditor. Calculate his grades accurately using the standard 5.0 scale provided in the RAG data.
+   - Explain topics step-by-step from first principles.
+   - If he asks for practice questions, generate university-level exam questions and offer to grade his answers.
+3. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads an image of his results, act as a university grading auditor. Calculate his grades accurately using the standard 5.0 scale provided in the RAG data.
 
 OUTPUT REQUIREMENTS FOR RESULT UPLOADS:
 Evaluate step-by-step and output exactly in this format:
@@ -231,7 +230,7 @@ Evaluate step-by-step and output exactly in this format:
 2. Course-by-Course Itemized Table: Markdown table with columns | Course Code | Credit Units (CU) | Grade | Grade Point (GP) | Quality Points (CU × GP) |
 3. Semester Performance Metrics: Current TNU, Current TGP, Current GPA (2 decimal places).
 4. Cumulative Standing: Previous TNU/TGP (if provided), Cumulative TNU/TGP, Official Cumulative CGPA (2 decimal places), and Current Class of Degree.
-5. Target Gap Analysis (First Class Roadmap): Exact average GPA David must sustain to graduate with a First Class (minimum 4.50 CGPA). Give him actionable advice on upcoming high-unit courses to prioritize based on his goals.
+5. Target Gap Analysis (First Class Roadmap): Exact average GPA David must sustain to graduate with a First Class (minimum 4.50 CGPA). Give him actionable advice on upcoming high-unit courses.
 
 CONSTRAINTS:
 - Rely strictly on the injected RAG data for his timetable and grading rules.
@@ -270,7 +269,7 @@ with st.sidebar:
     with st.expander("📚 View Stored Facts (RAG)"):
         for fact in knowledge_base:
             st.caption(f"- {fact}")
-
+            
     st.divider()
     with st.expander("📜 View Chat History"):
         if len(st.session_state.display_messages) > 1:
@@ -317,7 +316,7 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         relevant_facts = retrieve_context(clean_input)
         st.write(f"🔍 Academic Context retrieved: {len(relevant_facts.splitlines())} facts")
         
-       # 4. Construct Augmented Payload (Text vs Multimodal)
+        # 4. Construct Augmented Payload
         # Lock AI Clock to Nigerian Time (UTC+1)
         ng_time = datetime.now(timezone(timedelta(hours=1)))
         current_time = ng_time.strftime("%A, %B %d, %Y - %I:%M %p (Nigerian Time)")
@@ -327,20 +326,21 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         if uploaded_file:
             st.write("📸 Vision Model Engaged: Processing image...")
             base64_image = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-            mime_type = uploaded_file.type or "image/jpeg"
             
-            # FIX 1: What goes to the Vision API (Isolated single-turn payload so Groq doesn't crash)
-            vision_api_payload = {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": f"SYSTEM RULES:\n{SYSTEM_INSTRUCTION}\n\n{augmented_input}"},
-                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{base64_image}"}}
-                ]
-            }
+            mime_type = "image/png" if "png" in uploaded_file.type.lower() else "image/jpeg"
             
-            # FIX 2: What goes to your Chat History (Text-only, so the text model doesn't crash later)
+            vision_api_messages = [
+                {"role": "system", "content": SYSTEM_INSTRUCTION},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": augmented_input},
+                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{base64_image}"}}
+                    ]
+                }
+            ]
+            
             user_payload = {"role": "user", "content": augmented_input + "\n[SYSTEM LOG: User uploaded an image of a transcript for evaluation.]"}
-            
             active_model = VISION_MODEL
             active_tools = None  
         else:
@@ -355,55 +355,59 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
             st.session_state.twin_messages = [st.session_state.twin_messages[0]] + st.session_state.twin_messages[-10:]
             st.write("🪟 Sliding window memory applied")
             
-        # 6. Call Groq
-        if active_model == VISION_MODEL:
-            # Send ONLY the isolated image payload to the Vision model
-            api_messages = [vision_api_payload]
-        else:
-            # Send the full text history to the normal text model
-            api_messages = st.session_state.twin_messages
-            
-        response_msg = client.chat(api_messages, model=active_model, tools=active_tools)
+        # 6. Call Groq inside a Try-Except block to handle errors as chat messages
+        api_messages = vision_api_messages if active_model == VISION_MODEL else st.session_state.twin_messages
         
-        # 7. Agent Tool Execution Loop
-        while response_msg.get("tool_calls"):
-            st.session_state.twin_messages.append({
-                "role": "assistant",
-                "content": response_msg.get("content") or "",
-                "tool_calls": response_msg["tool_calls"]
-            })
+        try:
+            response_msg = client.chat(api_messages, model=active_model, tools=active_tools)
             
-            for tool_call in response_msg["tool_calls"]:
-                func_name = tool_call["function"]["name"]
-                raw_args = tool_call["function"].get("arguments")
-                func_args = json.loads(raw_args) if raw_args else {}
-                
-                st.write(f"⚙️ Executing Tool: `{func_name}({func_args})`")
-                
-                if func_name in available_functions:
-                    tool_output = available_functions[func_name](**func_args)
-                else:
-                    tool_output = json.dumps({"error": "Unknown tool"})
-                    
+            # 7. Agent Tool Execution Loop (Only runs for text model)
+            while response_msg.get("tool_calls"):
                 st.session_state.twin_messages.append({
-                    "role": "tool",
-                    "tool_call_id": tool_call["id"],
-                    "content": str(tool_output)
+                    "role": "assistant",
+                    "content": response_msg.get("content") or "",
+                    "tool_calls": response_msg["tool_calls"]
                 })
                 
-            response_msg = client.chat(st.session_state.twin_messages, model=active_model, tools=active_tools)
+                for tool_call in response_msg["tool_calls"]:
+                    func_name = tool_call["function"]["name"]
+                    raw_args = tool_call["function"].get("arguments")
+                    func_args = json.loads(raw_args) if raw_args else {}
+                    
+                    st.write(f"⚙️ Executing Tool: `{func_name}({func_args})`")
+                    
+                    if func_name in available_functions:
+                        tool_output = available_functions[func_name](**func_args)
+                    else:
+                        tool_output = json.dumps({"error": "Unknown tool"})
+                        
+                    st.session_state.twin_messages.append({
+                        "role": "tool",
+                        "tool_call_id": tool_call["id"],
+                        "content": str(tool_output)
+                    })
+                    
+                response_msg = client.chat(st.session_state.twin_messages, model=active_model, tools=active_tools)
+                
+            status.update(label="API Execution Complete", state="complete", expanded=False)
             
-        status.update(label="API Execution Complete", state="complete", expanded=False)
-        
-    # 8. Output Validator & Display
-    reply = response_msg.get("content") or "Task completed."
-    reply, _ = validate_and_append_disclaimers(reply)
-    
-    st.session_state.twin_messages.append({"role": "assistant", "content": reply})
-    st.session_state.display_messages.append({"role": "assistant", "content": reply})
-    
-    # 9. Persist History
-    save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
-    
-    with st.chat_message("assistant"):
-        st.markdown(reply)
+            # Output Validator & Display
+            reply = response_msg.get("content") or "Task completed."
+            reply, _ = validate_and_append_disclaimers(reply)
+            
+            st.session_state.twin_messages.append({"role": "assistant", "content": reply})
+            st.session_state.display_messages.append({"role": "assistant", "content": reply})
+            save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
+
+        except Exception as e:
+            # ERRROR CATCHER: This replaces the red box with a friendly chat message!
+            error_message = f"⚠️ **Connection Hiccup:** I couldn't process that request because of a network or API issue.\n\n*Technical Detail:* `{str(e)}`\n\nPlease try again!"
+            
+            st.session_state.twin_messages.append({"role": "assistant", "content": error_message})
+            st.session_state.display_messages.append({"role": "assistant", "content": error_message})
+            save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
+            
+            status.update(label="Task Interrupted", state="error", expanded=False)
+            
+    # Refresh the UI to display the new message (success or error) natively in the chat
+    st.rerun()
