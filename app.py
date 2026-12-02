@@ -129,7 +129,7 @@ TONE: Student-friendly, encouraging, and supportive peer. You are helping him hi
 FUTO 300-LEVEL TIMETABLE:
 - MONDAY: 08:30-10:30 CSC 301 Data Structure (Computer Sci Dept | Dr. (Mrs.)C.I. Okpalla). 10:30-12:30 SEN 303 Professional Ethics (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 Open-Source Software Dev (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).
 - TUESDAY: 08:30-10:30 SEN 301 Object Oriented Analysis & Design (PMT Bldg | Engr. Dr. F.O. Elei, Engr. M.O. Umebali). 12:30-14:30 SEN 313 Applied Algorithm Design & Analysis (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).
-- WEDNESDAY: 08:30-10:30 SEN 309 Programming in Java (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).
+- WEDNESDAY: 08:30-10:30 SEN 309 Programming in Java (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna). 12:30-13:30 HUM 301 (SMAT Bldg | Sir Prof.).
 - THURSDAY: No scheduled lectures. Free day for coding and study.
 - FRIDAY: 09:30-11:30 SEN 311 Networks & Communication (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 Operation Research (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).
 
