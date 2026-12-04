@@ -99,11 +99,54 @@ def add_goal(new_goal):
 def get_goals():
     return json.dumps({"current_goals": user_goals})
 
+def calculate_transcript_math(courses_data, previous_tnu=0, previous_tgp=0):
+    try:
+        courses = json.loads(courses_data)
+        grade_scale = {"A": 5, "B": 4, "C": 3, "D": 2, "E": 1, "F": 0}
+        tnu, tgp = 0, 0
+        counts = {"A":0, "B":0, "C":0, "D":0, "E":0, "F":0}
+        table = ["| Course Code | Credit Units (CU) | Grade | Grade Point (GP) | Quality Points (CU × GP) |", "|---|---|---|---|---|"]
+        
+        for c in courses:
+            code, unit, grade = str(c.get("code", "UNK")), int(c.get("units", 0)), str(c.get("grade", "F")).upper()
+            gp = grade_scale.get(grade, 0)
+            qp = unit * gp
+            tnu += unit
+            tgp += qp
+            if grade in counts: counts[grade] += 1
+            table.append(f"| {code} | {unit} | {grade} | {gp} | {qp} |")
+            
+        gpa = tgp / tnu if tnu > 0 else 0.0
+        cum_tnu, cum_tgp = tnu + int(previous_tnu), tgp + int(previous_tgp)
+        cgpa = cum_tgp / cum_tnu if cum_tnu > 0 else 0.0
+        
+        summary_str = ", ".join([f"{v} {k}'s" for k, v in counts.items() if v > 0])
+        
+        output = f"### 1. Grade Summary\n{summary_str}\n\n### 2. Course-by-Course Itemized Table\n" + "\n".join(table) + "\n\n"
+        output += f"### 3. Semester Performance Metrics\n- Current TNU: **{tnu}**\n- Current TGP: **{tgp}**\n- Current GPA: **{gpa:.2f}**\n\n"
+        
+        if previous_tnu > 0:
+            class_deg = "First Class" if cgpa >= 4.50 else "Second Class Upper" if cgpa >= 3.50 else "Second Class Lower" if cgpa >= 2.40 else "Third Class"
+            output += f"### 4. Cumulative Standing\n- Previous TNU/TGP: {previous_tnu} / {previous_tgp}\n- Cumulative TNU/TGP: {cum_tnu} / {cum_tgp}\n- Official CGPA: **{cgpa:.2f}**\n- Current Class of Degree: **{class_deg}**\n\n"
+            
+        output += f"### 5. Target Gap Analysis (First Class Roadmap)\n"
+        current_target = cgpa if previous_tnu > 0 else gpa
+        if current_target >= 4.50:
+            output += f"You are currently at **{current_target:.2f}**, maintaining a First Class! Keep averaging 4.50+ to hold this position."
+        else:
+            output += f"You are currently at **{current_target:.2f}**. To reach the 4.50 First Class threshold, you must strictly target A's in upcoming high-unit courses to pull your average up."
+        
+        return json.dumps({"status": "success", "calculated_report": output})
+    except Exception as e:
+        return json.dumps({"error": f"Failed to calculate. Ensure courses_data is valid JSON array. Details: {str(e)}"})
+
 tools_schema = [
     {"type": "function", "function": {"name": "get_goals", "description": "Retrieve pending goals.", "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "add_goal", "description": "Add a new goal.", "parameters": {"type": "object", "properties": {"new_goal": {"type": "string"}}, "required": ["new_goal"]}}}
+    {"type": "function", "function": {"name": "add_goal", "description": "Add a new goal.", "parameters": {"type": "object", "properties": {"new_goal": {"type": "string"}}, "required": ["new_goal"]}}},
+    {"type": "function", "function": {"name": "calculate_transcript_math", "description": "Calculates 100% accurate GPA/CGPA. Pass extracted course codes, units, and grades here instead of doing math yourself.", "parameters": {"type": "object", "properties": {"courses_data": {"type": "string", "description": "JSON string array of objects with keys: 'code' (string), 'units' (int), 'grade' (string A-F). Example: '[{\"code\": \"MTH 201\", \"units\": 3, \"grade\": \"A\"}]'"}, "previous_tnu": {"type": "integer", "description": "Total units from previous semesters (optional, default 0)"}, "previous_tgp": {"type": "integer", "description": "Total grade points from previous semesters (optional, default 0)"}}, "required": ["courses_data"]}}}
 ]
-available_functions = {"add_goal": add_goal, "get_goals": get_goals}
+
+available_functions = {"add_goal": add_goal, "get_goals": get_goals, "calculate_transcript_math": calculate_transcript_math}
 
 # ==========================================
 # 4. GUARDRAILS
@@ -159,9 +202,13 @@ if "twin_messages" not in st.session_state:
 with st.sidebar:
     st.header(f"🧑‍💻 {user_name}'s Academic Hub")
     st.divider()
-    st.subheader("📸 Upload Results (Vision AI)")
-    uploaded_file = st.file_uploader("Upload a transcript or course list", type=["jpg", "jpeg", "png"])
-    if uploaded_file: st.image(uploaded_file, caption="Ready for OCR Analysis")
+    st.subheader("📸 Analyze Results")
+    camera_photo = st.camera_input("Snap a picture directly 📷")
+    uploaded_file = st.file_uploader("Or choose from gallery 📁", type=["jpg", "jpeg", "png"])
+    active_image = camera_photo or uploaded_file
+    
+    if active_image: 
+        st.image(active_image, caption="Ready for OCR Analysis")
     st.divider()
     st.subheader("🎯 Academic Goals")
     for idx, goal in enumerate(user_goals): st.markdown(f"**{idx+1}.** {goal}")
@@ -200,9 +247,9 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
         # LIVE SYSTEM PROMPT UPDATE: Hardcode the clock at the very top of the system's brain!
         st.session_state.twin_messages[0]["content"] = f"CURRENT CLOCK: {current_time}\n\n{BASE_SYSTEM_INSTRUCTION}"
         
-        if uploaded_file:
-            base64_image = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
-            mime_type = "image/png" if "png" in uploaded_file.type.lower() else "image/jpeg"
+        if active_image:
+            base64_image = base64.b64encode(active_image.getvalue()).decode("utf-8")
+            mime_type = "image/png" if "png" in active_image.type.lower() else "image/jpeg"
             
             vision_api_messages = [
                 {"role": "system", "content": st.session_state.twin_messages[0]["content"]},
@@ -216,7 +263,7 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
             ]
             st.session_state.twin_messages.append({"role": "user", "content": f"{user_input}\n[Image Uploaded]"})
             active_model = VISION_MODEL
-            active_tools = None  
+            active_tools = tools_schema 
         else:
             st.session_state.twin_messages.append({"role": "user", "content": user_input})
             active_model = MODEL_NAME
