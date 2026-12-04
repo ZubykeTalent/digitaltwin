@@ -58,33 +58,6 @@ class GroqClient:
 client = GroqClient(api_key=API_KEY)
 user_name = "David"
 
-# ==========================================
-# 2. PERSISTENCE
-# ==========================================
-MEMORY_FILE = "twin_memory.json"
-CHAT_HISTORY_FILE = "digital_twin_chat_history.json"
-
-def load_goals():
-    if os.path.exists(MEMORY_FILE):
-        with open(MEMORY_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return ["Maintain a minimum of 4.50 CGPA for First Class", "Prepare for upcoming FUTO 300-level continuous assessments"]
-
-def save_goals(goals_list):
-    with open(MEMORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(goals_list, f, indent=2)
-
-user_goals = load_goals()
-
-def load_chat_history():
-    if os.path.exists(CHAT_HISTORY_FILE):
-        try:
-            with open(CHAT_HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return None
-
 def get_db_connection():
     return psycopg2.connect(st.secrets["DATABASE_URL"])
 
@@ -139,7 +112,10 @@ def save_chat_history(twin_msgs, display_msgs):
     save_to_db("chat_history", {"twin": twin_msgs, "display": display_msgs})
 
 # Load goals securely from the database
-user_goals = load_from_db("user_goals", [])
+user_goals = load_from_db("user_goals", [
+    "Maintain a minimum of 4.50 CGPA for First Class", 
+    "Prepare for upcoming FUTO 300-level continuous assessments"
+])
 
 def add_goal(new_goal):
     user_goals.append(new_goal)
@@ -330,7 +306,7 @@ if user_input := st.chat_input("Ask about your timetable or upload a result...")
             mime_type = "image/png" if "png" in active_image.type.lower() else "image/jpeg"
             
             vision_api_messages = [
-                {"role": "system", "content": st.session_state.twin_messages[0]["content"]},
+               {"role": "system", "content": "You are an Expert Transcript Evaluator. Strictly extract course codes, units, and grades from the image and pass them to the 'calculate_transcript_math' tool. DO NOT do the math yourself."},
                 {
                     "role": "user",
                     "content": [
