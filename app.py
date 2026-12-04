@@ -2,6 +2,7 @@ import os
 import json
 import re
 import base64
+import psycopg2
 from datetime import datetime, timezone, timedelta
 import requests
 import streamlit as st
@@ -84,16 +85,65 @@ def load_chat_history():
             pass
     return None
 
-def save_chat_history(twin_msgs, display_msgs):
-    with open(CHAT_HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump({"twin": twin_msgs, "display": display_msgs}, f, indent=2)
+def get_db_connection():
+    return psycopg2.connect(st.secrets["DATABASE_URL"])
+
+def init_db():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS app_memory (
+            key VARCHAR(50) PRIMARY KEY,
+            data TEXT
+        )
+    ''')
+    conn.commit()
+    cur.close()
+    conn.close()
+
+def save_to_db(key, data):
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute('''
+            INSERT INTO app_memory (key, data) VALUES (%s, %s)
+            ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data
+        ''', (key, json.dumps(data)))
+        conn.commit()
+        cur.close()
+        conn.close()
+    except Exception as e:
+        st.error(f"Database Save Error: {e}")
+
+def load_from_db(key, default_value):
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT data FROM app_memory WHERE key = %s", (key,))
+        row = cur.fetchone()
+        cur.close()
+        conn.close()
+        if row:
+            return json.loads(row[0])
+    except Exception:
+        pass
+    return default_value
+
+# Auto-initialize tables when the app wakes up
+init_db()
 
 # ==========================================
-# 3. TOOLS
+# 3. TOOLS & MEMORY
 # ==========================================
+def save_chat_history(twin_msgs, display_msgs):
+    save_to_db("chat_history", {"twin": twin_msgs, "display": display_msgs})
+
+# Load goals securely from the database
+user_goals = load_from_db("user_goals", [])
+
 def add_goal(new_goal):
     user_goals.append(new_goal)
-    save_goals(user_goals)
+    save_to_db("user_goals", user_goals)
     return json.dumps({"status": "success", "added_goal": new_goal})
 
 def get_goals():
@@ -176,10 +226,6 @@ FUTO 300-LEVEL TIMETABLE:
 - THURSDAY: No scheduled lectures. Free day for coding and study.
 - FRIDAY: 09:30-11:30 SEN 311 Networks & Communication (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 Operation Research (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).
 
-GRADING RULES:
-- A=5, B=4, C=3, D=2, E=1, F=0. Quality Points (QP) = Grade Point × Unit Load.
-- GPA = Total QP / Total Units. Minimum 4.50 CGPA required for First Class.
-
 YOUR CAPABILITIES & TASKS:
 1. TIMETABLE INQUIRIES: Use the exact timetable above to answer questions about classes based on the CURRENT CLOCK provided at the top of this prompt.
 2. EXPERT STUDY TUTOR: Break concepts down using rigorous scaffolding and first principles. Generate practice questions if asked.
@@ -189,15 +235,16 @@ YOUR CAPABILITIES & TASKS:
 # ==========================================
 # 6. UI & EXECUTION
 # ==========================================
-history_data = load_chat_history()
-
+# Load chat history from the PostgreSQL server
 if "twin_messages" not in st.session_state:
-    if history_data:
-        st.session_state.twin_messages = history_data["twin"]
-        st.session_state.display_messages = history_data["display"]
+    db_history = load_from_db("chat_history", None)
+    
+    if db_history:
+        st.session_state.twin_messages = db_history["twin"]
+        st.session_state.display_messages = db_history["display"]
     else:
         st.session_state.twin_messages = [{"role": "system", "content": BASE_SYSTEM_INSTRUCTION}]
-        st.session_state.display_messages = [{"role": "assistant", "content": f"Hello! I am {user_name}'s Digital Twin. Ask me about my schedule, check my study goals, or upload a transcript!"}]
+        st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
 
 with st.sidebar:
     st.header(f"🧑‍💻 {user_name}'s Academic Hub")
