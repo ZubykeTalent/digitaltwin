@@ -43,7 +43,7 @@ class GroqClient:
             "model": model,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": 1024 
+            "max_tokens": 800 
         }
         if tools:
             payload["tools"] = tools
