@@ -235,6 +235,10 @@ with st.sidebar:
     
     if active_image:
         st.image(active_image, caption="Ready for OCR Analysis")
+        # Adds a delete button only if it's a camera photo (gallery uploads have a built-in 'X')
+        if st.session_state.captured_image and st.button("🗑️ Remove Camera Photo", use_container_width=True):
+            st.session_state.captured_image = None
+            st.rerun()
     st.divider()
     st.subheader("🎯 Academic Goals")
     for idx, goal in enumerate(user_goals): st.markdown(f"**{idx+1}.** {goal}")
@@ -249,6 +253,7 @@ with st.sidebar:
     if st.button("🗑️ Clear Chat History", use_container_width=True):
         st.session_state.twin_messages = [{"role": "system", "content": BASE_SYSTEM_INSTRUCTION}]
         st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
+        st.session_state.captured_image = None
         save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
         st.rerun()
 
