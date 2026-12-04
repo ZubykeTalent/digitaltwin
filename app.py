@@ -183,7 +183,7 @@ GRADING RULES:
 YOUR CAPABILITIES & TASKS:
 1. TIMETABLE INQUIRIES: Use the exact timetable above to answer questions about classes based on the CURRENT CLOCK provided at the top of this prompt.
 2. EXPERT STUDY TUTOR: Break concepts down using rigorous scaffolding and first principles. Generate practice questions if asked.
-3. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads results, calculate his grades using the 5.0 scale. Output a Grade Summary, Itemized Markdown Table, Semester Metrics, Cumulative Standing, and a First Class Roadmap.
+3. EXPERT ACADEMIC TRANSCRIPT EVALUATOR: When David uploads results, DO NOT attempt to do the math yourself. You must strictly extract the courses, units, and letter grades from the image and immediately pass them to the 'calculate_transcript_math' tool. Return exactly what the tool outputs.
 """
 
 # ==========================================
@@ -203,11 +203,37 @@ with st.sidebar:
     st.header(f"🧑‍💻 {user_name}'s Academic Hub")
     st.divider()
     st.subheader("📸 Analyze Results")
-    camera_photo = st.camera_input("Snap a picture directly 📷")
-    uploaded_file = st.file_uploader("Or choose from gallery 📁", type=["jpg", "jpeg", "png"])
-    active_image = camera_photo or uploaded_file
     
-    if active_image: 
+    # 1. Create a permanent memory vault for the camera and image
+    if "camera_active" not in st.session_state:
+        st.session_state.camera_active = False
+    if "captured_image" not in st.session_state:
+        st.session_state.captured_image = None
+
+    # 2. Show the open button OR the live camera
+    if not st.session_state.camera_active:
+        if st.button("📷 Tap to Open Camera", use_container_width=True):
+            st.session_state.camera_active = True
+            st.session_state.captured_image = None # Reset old photos
+            st.rerun()
+    else:
+        photo = st.camera_input("Take your picture")
+        if photo:
+            # Save the photo and instantly shut down the camera UI
+            st.session_state.captured_image = photo
+            st.session_state.camera_active = False
+            st.rerun()
+        if st.button("❌ Cancel Camera", use_container_width=True):
+            st.session_state.camera_active = False
+            st.rerun()
+            
+    # 3. Keep the gallery option as a backup
+    uploaded_file = st.file_uploader("Or choose from gallery 📁", type=["jpg", "jpeg", "png"])
+    
+    # 4. Use whichever photo was provided (Gallery takes priority if both exist)
+    active_image = uploaded_file or st.session_state.captured_image
+    
+    if active_image:
         st.image(active_image, caption="Ready for OCR Analysis")
     st.divider()
     st.subheader("🎯 Academic Goals")
