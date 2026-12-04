@@ -44,7 +44,7 @@ class GroqClient:
             "model": model,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": 800 
+            "max_tokens": 800 if active_image else 1024,
         }
         if tools:
             payload["tools"] = tools
