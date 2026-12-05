@@ -259,70 +259,74 @@ with st.sidebar:
 if active_image:
         st.image(active_image, caption="Ready for OCR Analysis")
         
-        # 1. The One-Click Auto-Trigger
         if st.button("🚀 Auto-Calculate Transcript", type="primary", use_container_width=True):
             with st.spinner("Analyzing transcript... please wait 15 seconds."):
                 import base64
                 import requests
                 
-                # Safely encode the image exactly when the button is clicked
                 active_image.seek(0)
                 encoded_string = base64.b64encode(active_image.read()).decode("utf-8")
                 
-                # Append a visual update to the chat UI
                 st.session_state.display_messages.append({"role": "user", "content": "Uploaded a transcript for analysis."})
                 
-                # Isolate the Vision Payload (Absolutely NO chat history included)
+                # 1. FORCE THE AI TO ONLY SPEAK IN JSON COMPUTER CODE
                 vision_payload = {
                     "model": "qwen/qwen3.8-27b",
                     "messages": [
-                        {"role": "system", "content": "You are an Expert Transcript Evaluator. Extract course codes, units, and grades. Format as a strict list. DO NOT do the math."},
+                        {"role": "system", "content": 'You are a data extractor. You MUST output ONLY a valid JSON array of objects with keys "code" (string), "units" (integer), and "grade" (string). DO NOT add any conversational text, markdown wrapping, or backticks. Example: [{"code":"MTH 201","units":2,"grade":"A"}]'},
                         {"role": "user", "content": [
-                            {"type": "text", "text": "Extract the transcript data from this image."},
+                            {"type": "text", "text": "Extract the course data from this image into pure JSON."},
                             {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{encoded_string}"}}
                         ]}
                     ],
-                    "max_tokens": 1000
+                    "max_tokens": 1000,
+                    "temperature": 0.1
                 }
                 
                 try:
-                    # Fire exactly ONE isolated API request
                     headers = {"Authorization": f"Bearer {get_api_key()}", "Content-Type": "application/json"}
                     response = requests.post(BASE_URL, headers=headers, json=vision_payload)
-                    result_text = response.json()["choices"][0]["message"]["content"]
+                    result_text = response.json()["choices"][0]["message"]["content"].strip()
                     
-                    # Pass the AI's extraction to your deterministic Python Math Tool
+                    # 2. STRIP ANY ACCIDENTAL MARKDOWN THE AI MIGHT ADD
+                    if result_text.startswith("```json"):
+                        result_text = result_text.replace("```json", "").replace("```", "").strip()
+                    elif result_text.startswith("```"):
+                        result_text = result_text.replace("```", "").strip()
+                        
                     final_calculation = calculate_transcript_math(result_text)
                     
-                    # Save ONLY the final calculation to the database and UI
                     st.session_state.display_messages.append({"role": "assistant", "content": final_calculation})
                     save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
                     
-                    # CRITICAL: Destroy the camera image instantly to prevent token leaks
                     if 'captured_image' in st.session_state:
                         st.session_state.captured_image = None
                     
                     st.rerun()
                     
                 except Exception as e:
-                    st.error(f"API Error. Please wait 60 seconds and try again. Details: {e}")
+                    st.error(f"Failed to process. Details: {e}")
 
-        # Keep your manual remove button just in case
         if st.session_state.captured_image and st.button("🗑️ Remove Camera Photo", use_container_width=True):
             st.session_state.captured_image = None
             st.rerun()
-st.divider()
-st.subheader("🎯 Academic Goals")
-for idx, goal in enumerate(user_goals): st.markdown(f"**{idx+1}.** {goal}")
-st.divider()
-with st.expander("📜 View Chat History"):
+
+    # 3. THESE MUST HAVE EXACTLY 4 SPACES IN FRONT TO STAY IN THE SIDEBAR
+    st.divider()
+    st.subheader("🎯 Academic Goals")
+    for idx, goal in enumerate(user_goals): 
+        st.markdown(f"**{idx+1}.** {goal}")
+    st.divider()
+    
+    with st.expander("📄 View Chat History"):
         if len(st.session_state.display_messages) > 1:
             for m in st.session_state.display_messages[1:]:
-                st.caption(f"**{'🧑‍💻' if m['role'] == 'user' else '🤖'} {m['role'].capitalize()}:** {m['content']}")
+                st.caption(f"**{ '🧑‍💻' if m['role'] == 'user' else '🤖' } {m['role'].capitalize()}:** {m['content']}")
         else:
             st.caption("No past history yet.")
-st.divider()
-if st.button("🗑️ Clear Chat History", use_container_width=True):
+            
+    st.divider()
+    if st.button("🗑️ Clear Chat History", use_container_width=True):
         st.session_state.twin_messages = [{"role": "system", "content": BASE_SYSTEM_INSTRUCTION}]
         st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
         st.session_state.captured_image = None
