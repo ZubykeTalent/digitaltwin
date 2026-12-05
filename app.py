@@ -283,18 +283,25 @@ if active_image:
                     "temperature": 0.1
                 }
                 
-                try:
+        try:
                     headers = {"Authorization": f"Bearer {get_api_key()}", "Content-Type": "application/json"}
                     response = requests.post(BASE_URL, headers=headers, json=vision_payload)
                     result_text = response.json()["choices"][0]["message"]["content"].strip()
                     
-                    # 2. STRIP ANY ACCIDENTAL MARKDOWN THE AI MIGHT ADD
                     if result_text.startswith("```json"):
                         result_text = result_text.replace("```json", "").replace("```", "").strip()
                     elif result_text.startswith("```"):
                         result_text = result_text.replace("```", "").strip()
                         
-                    final_calculation = calculate_transcript_math(result_text)
+                    raw_calc = calculate_transcript_math(result_text)
+                    
+                    # 1. EXTRACT THE BEAUTIFUL MARKDOWN TABLE FROM THE RAW JSON DATA
+                    import json
+                    try:
+                        calc_data = json.loads(raw_calc)
+                        final_calculation = calc_data.get("calculated_report", raw_calc)
+                    except Exception:
+                        final_calculation = raw_calc
                     
                     st.session_state.display_messages.append({"role": "assistant", "content": final_calculation})
                     save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
@@ -304,29 +311,30 @@ if active_image:
                     
                     st.rerun()
                     
-                except Exception as e:
+        except Exception as e:
                     st.error(f"Failed to process. Details: {e}")
 
         if st.session_state.captured_image and st.button("🗑️ Remove Camera Photo", use_container_width=True):
             st.session_state.captured_image = None
             st.rerun()
 
-    # 3. THESE MUST HAVE EXACTLY 4 SPACES IN FRONT TO STAY IN THE SIDEBAR
-st.divider()
-st.subheader("🎯 Academic Goals")
-for idx, goal in enumerate(user_goals): 
+# 2. FORCE EVERYTHING BELOW THIS LINE BACK INTO THE LEFT SIDEBAR
+with st.sidebar:
+    st.divider()
+    st.subheader("🎯 Academic Goals")
+    for idx, goal in enumerate(user_goals): 
         st.markdown(f"**{idx+1}.** {goal}")
-st.divider()
+    st.divider()
     
-with st.expander("📄 View Chat History"):
+    with st.expander("📄 View Chat History"):
         if len(st.session_state.display_messages) > 1:
             for m in st.session_state.display_messages[1:]:
                 st.caption(f"**{ '🧑‍💻' if m['role'] == 'user' else '🤖' } {m['role'].capitalize()}:** {m['content']}")
         else:
             st.caption("No past history yet.")
             
-st.divider()
-if st.button("🗑️ Clear Chat History", use_container_width=True):
+    st.divider()
+    if st.button("🗑️ Clear Chat History", use_container_width=True):
         st.session_state.twin_messages = [{"role": "system", "content": BASE_SYSTEM_INSTRUCTION}]
         st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
         st.session_state.captured_image = None
