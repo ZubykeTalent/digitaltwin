@@ -283,7 +283,7 @@ if active_image:
                     "temperature": 0.1
                 }
                 
-        try:
+                try:
                     headers = {"Authorization": f"Bearer {get_api_key()}", "Content-Type": "application/json"}
                     response = requests.post(BASE_URL, headers=headers, json=vision_payload)
                     result_text = response.json()["choices"][0]["message"]["content"].strip()
@@ -311,7 +311,7 @@ if active_image:
                     
                     st.rerun()
                     
-        except Exception as e:
+                except Exception as e:
                     st.error(f"Failed to process. Details: {e}")
 
         if st.session_state.captured_image and st.button("🗑️ Remove Camera Photo", use_container_width=True):
