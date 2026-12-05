@@ -312,21 +312,21 @@ if active_image:
             st.rerun()
 
     # 3. THESE MUST HAVE EXACTLY 4 SPACES IN FRONT TO STAY IN THE SIDEBAR
-    st.divider()
-    st.subheader("🎯 Academic Goals")
-    for idx, goal in enumerate(user_goals): 
+st.divider()
+st.subheader("🎯 Academic Goals")
+for idx, goal in enumerate(user_goals): 
         st.markdown(f"**{idx+1}.** {goal}")
-    st.divider()
+st.divider()
     
-    with st.expander("📄 View Chat History"):
+with st.expander("📄 View Chat History"):
         if len(st.session_state.display_messages) > 1:
             for m in st.session_state.display_messages[1:]:
                 st.caption(f"**{ '🧑‍💻' if m['role'] == 'user' else '🤖' } {m['role'].capitalize()}:** {m['content']}")
         else:
             st.caption("No past history yet.")
             
-    st.divider()
-    if st.button("🗑️ Clear Chat History", use_container_width=True):
+st.divider()
+if st.button("🗑️ Clear Chat History", use_container_width=True):
         st.session_state.twin_messages = [{"role": "system", "content": BASE_SYSTEM_INSTRUCTION}]
         st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
         st.session_state.captured_image = None
