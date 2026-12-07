@@ -197,10 +197,10 @@ TONE: Student-friendly, encouraging, and supportive peer. You are helping him hi
 
 FUTO 300-LEVEL TIMETABLE:
 - MONDAY: 08:30-10:30 CSC 301 Data Structure, 3 Units (Computer Sci Dept | Dr. (Mrs.)C.I. Okpalla). 10:30-12:30 SEN 303 Professional Ethics in Software Engineering, 2 Units (PMT Bldg | Dr. I.C. Nwandu, Mr. J. Ogbonna). 12:30-14:30 SEN 305 Open-Source Software Dev & Practice, 2 Units (PMT Bldg | Engr. M.O. Umebali, Dr. I.G. Aguwa).
-- TUESDAY: 08:30-10:30 SEN 301 Object Oriented Analysis & Design, 2 Units (PMT Bldg | Engr. Dr. F.O. Elei, Engr. M.O. Umebali). 12:30-14:30 SEN 313 Applied Algorithm Design & Analysis, 3 Units (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).
-- WEDNESDAY: 08:30-10:30 SEN 309 Programming in Java, 3 Units (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna). 12:30-13:30 HUM 301 Fundamentals in Science, Technology & Human Society, 1 Unit(SMAT Bldg | Sir Prof.).
-- THURSDAY: No scheduled lectures. Free day for coding and study.
-- FRIDAY: 09:30-11:30 SEN 311 Networks & Communication, 3 Units (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali). 11:30-13:30 SEN 307 Operation Research, 3 Units (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri).
+- TUESDAY: 08:30-10:30 SEN 301 Object Oriented Analysis & Design, 2 Units (PMT Bldg | Engr. Dr. F.O. Elei, Engr. M.O. Umebali). 10:30-12:30 SEN 307 Operation Research, 3 Units (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri). 12:30-14:30 SEN 313 Applied Algorithm Design & Analysis, 3 Units (Computer Sci Dept | Dr. C.O. Ikerionwu, Dr. I.C. Nwandu, Mr. Chigbo Nwanja).
+- WEDNESDAY:10:30-12:30 SEN 307 Operation Research, 3 Units (PMT Bldg | Dr. Erasmus, Rev. Dr. A.O. Ovwonuri). 12:30-13:30 HUM 301 Fundamentals in Science, Technology & Human Society, 1 Unit(SMAT Bldg | Sir Prof.). 13:30-15:30 SEN 311 Networks & Communication, 3 Units (PMT Bldg | Dr. C.B. Okoronkwo, Engr. M.O. Umebali).
+- THURSDAY:10:30-12:30 SEN 309 Programming in Java, 3 Units (PMT Bldg | Rev. Dr. A.O. Ovwonuri, Mr. Chigbo Nwanja, Mr. J. Ogbonna).
+- FRIDAY: PRACTICALS.
 
 YOUR CAPABILITIES & TASKS:
 1. TIMETABLE INQUIRIES: Use the exact timetable above to answer questions about classes based on the CURRENT CLOCK provided at the top of this prompt.
