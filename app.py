@@ -1,5 +1,6 @@
 import os
 import json
+import hmac
 import re
 import base64
 import psycopg2
@@ -11,6 +12,45 @@ import streamlit as st
 # 1. CONFIG & SECRETS
 # ==========================================
 st.set_page_config(page_title="David's Digital Twin", page_icon="🎓", layout="wide")
+
+# ==========================================
+# 0. PERSONAL ACCESS GATE (PASSWORD SECURITY)
+# ==========================================
+def get_app_password():
+    try:
+        if "APP_PASSWORD" in st.secrets:
+            return str(st.secrets["APP_PASSWORD"])
+    except Exception:
+        pass
+    env_pw = os.environ.get("APP_PASSWORD")
+    return str(env_pw) if env_pw else None
+
+def require_login():
+    if st.session_state.get("authenticated", False):
+        return
+
+    expected_password = get_app_password()
+    if not expected_password:
+        st.error("Security Lock: APP_PASSWORD is not configured in Secrets.")
+        st.stop()
+
+    st.title("🔒 Private Digital Twin")
+    st.caption("Authorized personal access only.")
+
+    with st.form("login_form", clear_on_submit=True):
+        entered_password = st.text_input("Enter Password", type="password")
+        submitted = st.form_submit_button("Unlock", type="primary")
+
+    if submitted:
+        if hmac.compare_digest(str(entered_password), expected_password):
+            st.session_state["authenticated"] = True
+            st.rerun()
+        else:
+            st.error("Incorrect password. Access denied.")
+
+    st.stop()
+
+require_login()
 
 BASE_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL_NAME = "openai/gpt-oss-120b"
@@ -339,6 +379,10 @@ with st.sidebar:
         st.session_state.display_messages = [{"role": "assistant", "content": "Chat memory cleared. How can I help you study today?"}]
         st.session_state.captured_image = None
         save_chat_history(st.session_state.twin_messages, st.session_state.display_messages)
+        st.rerun()
+
+    if st.button("🔒 Lock / Sign Out", use_container_width=True):
+        st.session_state["authenticated"] = False
         st.rerun()
 
 for msg in st.session_state.display_messages:
